@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MQV Calculator</title>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+<style>
+body{
+    font-family: Arial;
+    background:#f4f9ff;
+    margin:0;
+    padding:20px;
+}
+.container{
+    max-width:900px;
+    margin:auto;
+    background:white;
+    padding:20px;
+    border-radius:10px;
+    box-shadow:0 0 10px rgba(0,0,0,0.1);
+}
+h1{
+    color:#007bff;
+    text-align:center;
+}
+input,select,button{
+    padding:8px;
+    margin:5px 0;
+    width:100%;
+}
+button{
+    background:#007bff;
+    color:white;
+    border:none;
+    cursor:pointer;
+}
+button:hover{
+    background:#0056b3;
+}
+.history{
+    background:#e9f3ff;
+    padding:10px;
+    margin-top:10px;
+}
+.analysis{
+    background:#f0f8ff;
+    padding:15px;
+    margin-top:15px;
+    border-left:5px solid #007bff;
+}
+</style>
+</head>
+
+<body>
+<div class="container">
+<h1 id="title">การคำนวณส่วนต่างปริมาณวัตถุดิบ (MQV)</h1>
+
+<select onchange="changeLang(this.value)">
+<option value="th">ไทย</option>
+<option value="en">English</option>
+</select>
+
+<label>ชื่อผลิตภัณฑ์</label>
+<input type="text" id="product">
+
+<label>ปริมาณจริงที่ใช้ (AQ)</label>
+<input type="number" id="aq">
+
+<label>ปริมาณมาตรฐาน (SQ)</label>
+<input type="number" id="sq">
+
+<label>ราคามาตรฐาน (SP)</label>
+<input type="number" id="sp">
+
+<label>หน่วยนับ</label>
+<input type="text" id="unit">
+
+<button onclick="calculate()">คำนวณ</button>
+<button onclick="exportExcel()">Export Excel</button>
+<button onclick="exportPDF()">Export PDF</button>
+
+<h3>ผลลัพธ์</h3>
+<div id="result"></div>
+
+<canvas id="chart"></canvas>
+
+<div class="analysis" id="analysis"></div>
+
+<h3>ประวัติการคำนวณ</h3>
+<div id="history" class="history"></div>
+
+</div>
+
+<script>
+let historyData = JSON.parse(localStorage.getItem("mqvHistory")) || [];
+let chart;
+
+function calculate(){
+    let product = document.getElementById("product").value;
+    let aq = parseFloat(document.getElementById("aq").value);
+    let sq = parseFloat(document.getElementById("sq").value);
+    let sp = parseFloat(document.getElementById("sp").value);
+    let unit = document.getElementById("unit").value;
+
+    let mqv = (aq - sq) * sp;
+
+    let status = mqv > 0 ? "Unfavorable (เสียเปรียบ)" : "Favorable (ได้เปรียบ)";
+
+    document.getElementById("result").innerHTML =
+        `MQV = (${aq} - ${sq}) × ${sp} = <b>${mqv.toFixed(2)}</b> <br>สถานะ: ${status}`;
+
+    drawChart(aq, sq);
+
+    analyzeGraph(aq, sq, sp, mqv);
+
+    let record = {product, aq, sq, sp, unit, mqv};
+    historyData.push(record);
+    localStorage.setItem("mqvHistory", JSON.stringify(historyData));
+    showHistory();
+}
+
+function drawChart(aq, sq){
+    if(chart) chart.destroy();
+    chart = new Chart(document.getElementById("chart"),{
+        type:"bar",
+        data:{
+            labels:["Actual Quantity (AQ)","Standard Quantity (SQ)"],
+            datasets:[{
+                label:"Quantity Comparison",
+                data:[aq,sq]
+            }]
+        }
+    });
+}
+
+function analyzeGraph(aq, sq, sp, mqv){
+    let cause="";
+    let suggestion="";
+    let result="";
+
+    if(aq>sq){
+        cause="ใช้วัตถุดิบเกินมาตรฐาน อาจเกิดจากของเสียสูง พนักงานขาดทักษะ หรือคุณภาพวัตถุดิบต่ำ";
+        suggestion="1) ควบคุมของเสีย 2) ฝึกอบรมพนักงาน 3) ตรวจสอบคุณภาพวัตถุดิบ 4) ปรับปรุงกระบวนการผลิต";
+        result="หากทำตามคำแนะนำ จะลดต้นทุนการผลิต เพิ่มกำไร และควบคุมมาตรฐานได้ดีขึ้น";
+    }else{
+        cause="ใช้วัตถุดิบน้อยกว่ามาตรฐาน อาจเกิดจากประสิทธิภาพการผลิตดีขึ้น";
+        suggestion="1) รักษามาตรฐานการทำงาน 2) นำแนวทางนี้ไปใช้กับสินค้าอื่น 3) วิเคราะห์ว่าคุณภาพยังคงเดิมหรือไม่";
+        result="หากทำต่อเนื่อง จะช่วยเพิ่มกำไรและความสามารถแข่งขัน";
+    }
+
+    document.getElementById("analysis").innerHTML =
+        `<b>วิเคราะห์กราฟ:</b><br>
+        AQ = ${aq}, SQ = ${sq}, SP = ${sp}<br><br>
+        <b>สาเหตุ:</b> ${cause}<br><br>
+        <b>คำแนะนำ:</b> ${suggestion}<br><br>
+        <b>ผลลัพธ์หากทำตาม:</b> ${result}`;
+}
+
+function showHistory(){
+    let html="";
+    historyData.forEach((item,i)=>{
+        html+=`<div onclick="viewHistory(${i})" style="cursor:pointer;">
+        ${i+1}. ${item.product} | MQV=${item.mqv.toFixed(2)}
+        </div>`;
+    });
+    document.getElementById("history").innerHTML=html;
+}
+
+function viewHistory(i){
+    let item=historyData[i];
+    document.getElementById("result").innerHTML=
+    `Product: ${item.product}<br>
+    MQV=${item.mqv.toFixed(2)}`;
+}
+
+function exportExcel(){
+    let ws = XLSX.utils.json_to_sheet(historyData);
+    let wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, "MQV");
+    XLSX.writeFile(wb,"MQV_Report.xlsx");
+}
+
+async function exportPDF(){
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF();
+    doc.text("MQV Report",10,10);
+    historyData.forEach((item,i)=>{
+        doc.text(`${i+1}. ${item.product} MQV=${item.mqv.toFixed(2)}`,10,20+(i*10));
+    });
+    doc.save("MQV_Report.pdf");
+}
+
+function changeLang(lang){
+    if(lang==="en"){
+        document.getElementById("title").innerText="Material Quantity Variance (MQV)";
+    }else{
+        document.getElementById("title").innerText="การคำนวณส่วนต่างปริมาณวัตถุดิบ (MQV)";
+    }
+}
+
+showHistory();
+</script>
+
+</body>
+</html>
